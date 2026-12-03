@@ -1,0 +1,15 @@
+[build]
+  command = "npm run db:generate && npm run build"
+  publish = ".next"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+
+[functions]
+  # Runtime Node para Prisma, auth y AWS SDK
+  node_bundler = "esbuild"
+
+[build.environment]
+  # Las migraciones NO se ejecutan en el build.
+  # Corré `npm run db:migrate:deploy` desde un entorno con acceso a MySQL.
+  NODE_VERSION = "22"

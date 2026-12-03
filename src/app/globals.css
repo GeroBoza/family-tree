@@ -1,0 +1,211 @@
+@import "tailwindcss";
+/* Copia parcheada: html-to-image no soporta light-dark() del CSS original de XYFlow. */
+@import "../styles/xyflow.css";
+
+:root {
+  --color-ivory: #f7f3ea;
+  --color-ivory-deep: #efe8d8;
+  --color-chrome: #fffaf2;
+  --color-board-light: #e7eee8;
+  --color-board-light-dot: rgba(44, 68, 50, 0.16);
+  --color-sage: #6b8f71;
+  --color-sage-dark: #54785a;
+  --color-sage-soft: #e4efe6;
+  --color-sage-muted: #d5e5d8;
+  --color-charcoal: #2c2c2c;
+  --color-border: rgba(44, 44, 44, 0.14);
+  --background: var(--color-ivory);
+  --foreground: var(--color-charcoal);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+}
+
+body {
+  background: var(--color-ivory);
+  color: var(--color-charcoal);
+  font-family: var(--font-body), system-ui, sans-serif;
+}
+
+.board-dots {
+  background-color: var(--color-ivory);
+  background-image: radial-gradient(rgba(44, 44, 44, 0.08) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Scroll usable, barra oculta (modales). */
+.scrollbar-hidden {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Board claro: salvia suave, distinto del chrome ivory del sidenav/navbar */
+.board-theme-light.react-flow,
+.board-theme-light .react-flow__renderer,
+.board-theme-light .react-flow__background {
+  --xy-background-color: var(--color-board-light);
+  --xy-background-color-default: var(--color-board-light);
+  --xy-background-pattern-dots-color-default: var(--color-board-light-dot);
+  --xy-minimap-background-color-default: #ffffff;
+  --xy-minimap-mask-background-color-default: rgba(231, 238, 232, 0.7);
+  --xy-controls-button-background-color: #ffffff;
+  --xy-controls-button-background-color-default: #ffffff;
+  --xy-controls-button-background-color-hover: #f3f7f4;
+  --xy-controls-button-background-color-hover-default: #f3f7f4;
+  --xy-controls-button-color: #1f2a22;
+  --xy-controls-button-color-default: #1f2a22;
+  --xy-controls-button-color-hover: #1f2a22;
+  --xy-controls-button-color-hover-default: #1f2a22;
+  --xy-controls-button-border-color: rgba(31, 42, 34, 0.22);
+  --xy-controls-button-border-color-default: rgba(31, 42, 34, 0.22);
+  background-color: var(--color-board-light) !important;
+  color-scheme: light;
+}
+
+.board-theme-light {
+  background-color: var(--color-board-light);
+  background-image: radial-gradient(var(--color-board-light-dot) 1px, transparent 1px);
+  background-size: 18px 18px;
+  color: var(--color-charcoal);
+}
+
+.board-theme-dark.react-flow,
+.board-theme-dark .react-flow__renderer,
+.board-theme-dark .react-flow__background {
+  --xy-background-color: #1c1f1d;
+  --xy-background-color-default: #1c1f1d;
+  --xy-background-pattern-dots-color-default: rgba(247, 243, 234, 0.14);
+  --xy-minimap-background-color-default: #141714;
+  --xy-minimap-mask-background-color-default: rgba(28, 31, 29, 0.65);
+  --xy-controls-button-background-color: #2a312c;
+  --xy-controls-button-background-color-default: #2a312c;
+  --xy-controls-button-background-color-hover: #364038;
+  --xy-controls-button-background-color-hover-default: #364038;
+  --xy-controls-button-color: #f7f3ea;
+  --xy-controls-button-color-default: #f7f3ea;
+  --xy-controls-button-color-hover: #ffffff;
+  --xy-controls-button-color-hover-default: #ffffff;
+  --xy-controls-button-border-color: rgba(247, 243, 234, 0.28);
+  --xy-controls-button-border-color-default: rgba(247, 243, 234, 0.28);
+  background-color: #1c1f1d !important;
+  color-scheme: dark;
+}
+
+.board-theme-dark {
+  background-color: #1c1f1d;
+  background-image: radial-gradient(rgba(247, 243, 234, 0.1) 1px, transparent 1px);
+  background-size: 18px 18px;
+  color: #f7f3ea;
+}
+
+.board-theme-dark .react-flow__node {
+  color: #f7f3ea;
+}
+
+.board-theme-dark .react-flow__node p {
+  color: #f7f3ea;
+}
+
+.board-theme-dark .react-flow__node p.text-neutral-600,
+.board-theme-dark .react-flow__node p.text-neutral-500 {
+  color: rgba(247, 243, 234, 0.72) !important;
+}
+
+/* Controles zoom: contraste alto e iconos visibles */
+.react-flow__controls {
+  overflow: hidden;
+  border: 1px solid rgba(31, 42, 34, 0.2) !important;
+  box-shadow: 0 8px 24px rgba(31, 42, 34, 0.12) !important;
+}
+
+.react-flow__controls-button {
+  width: 32px !important;
+  height: 32px !important;
+  border-bottom: 1px solid rgba(31, 42, 34, 0.16) !important;
+}
+
+.react-flow__controls-button svg {
+  width: 14px !important;
+  height: 14px !important;
+  max-width: none !important;
+  max-height: none !important;
+  fill: currentColor !important;
+}
+
+.board-theme-light .react-flow__controls {
+  background: #ffffff !important;
+}
+
+.board-theme-light .react-flow__controls-button {
+  background: #ffffff !important;
+  color: #1f2a22 !important;
+}
+
+.board-theme-light .react-flow__controls-button:hover {
+  background: #eef4ef !important;
+  color: #152018 !important;
+}
+
+.board-theme-dark .react-flow__controls {
+  background: #2a312c !important;
+  border-color: rgba(247, 243, 234, 0.28) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+}
+
+.board-theme-dark .react-flow__controls-button {
+  background: #2a312c !important;
+  color: #f7f3ea !important;
+  border-bottom-color: rgba(247, 243, 234, 0.16) !important;
+}
+
+.board-theme-dark .react-flow__controls-button:hover {
+  background: #364038 !important;
+  color: #ffffff !important;
+}
+
+.react-flow__minimap {
+  background: #ffffff !important;
+}
+
+.board-theme-dark .react-flow__minimap {
+  background: #141714 !important;
+  border-color: rgba(247, 243, 234, 0.2);
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.react-flow__node {
+  font-family: inherit;
+}
+
+.react-flow__minimap {
+  border-radius: 1rem;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  box-shadow: 0 8px 24px rgba(44, 44, 44, 0.08);
+}
+
+.tree-chrome {
+  background: var(--color-chrome);
+  border-color: rgba(44, 44, 44, 0.12);
+}
