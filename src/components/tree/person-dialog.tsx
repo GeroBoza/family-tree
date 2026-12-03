@@ -1,5 +1,7 @@
 "use client";
 
+import { apiFetch } from "@/lib/api-client";
+
 import { useMemo, useState } from "react";
 import {
   Dialog,
@@ -84,7 +86,7 @@ async function uploadPreparedPhoto(input: {
   expectedVersion: number;
   photo: PreparedPhoto;
 }) {
-  const init = await fetch(`/api/trees/${input.treeId}/uploads`, {
+  const init = await apiFetch(`/api/trees/${input.treeId}/uploads`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -102,7 +104,7 @@ async function uploadPreparedPhoto(input: {
   });
   if (!put.ok) throw new Error("Falló la subida a S3");
 
-  const confirm = await fetch(`/api/trees/${input.treeId}/uploads`, {
+  const confirm = await apiFetch(`/api/trees/${input.treeId}/uploads`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -207,8 +209,7 @@ export function PersonDialog({
     try {
       if (mode === "edit") {
         if (!person) return;
-        const res = await fetch(
-          `/api/trees/${snapshot.tree.id}/people/${person.id}`,
+        const res = await apiFetch(`/api/trees/${snapshot.tree.id}/people/${person.id}`,
           {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
@@ -229,7 +230,7 @@ export function PersonDialog({
         return;
       }
 
-      const res = await fetch(`/api/trees/${snapshot.tree.id}/people`, {
+      const res = await apiFetch(`/api/trees/${snapshot.tree.id}/people`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),

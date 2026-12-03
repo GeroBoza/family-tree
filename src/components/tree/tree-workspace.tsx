@@ -1,5 +1,7 @@
 "use client";
 
+import { apiFetch } from "@/lib/api-client";
+
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -44,7 +46,7 @@ import { useSession } from "@/lib/auth/auth-client";
 import { useToast } from "@/components/ui/toast";
 
 async function fetchTree(treeId: string): Promise<TreeSnapshot> {
-  const res = await fetch(`/api/trees/${treeId}`);
+  const res = await apiFetch(`/api/trees/${treeId}`);
   if (!res.ok) throw new Error("No se pudo cargar el árbol");
   return res.json();
 }
@@ -148,7 +150,7 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
         throw new Error("Faltan datos");
       }
       if (relationDraft.kind === "partner") {
-        const res = await fetch(`/api/trees/${treeId}/partnerships`, {
+        const res = await apiFetch(`/api/trees/${treeId}/partnerships`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -167,7 +169,7 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
         relationDraft.kind === "parent" ? existingPersonId : selectedPersonId;
       const childId =
         relationDraft.kind === "parent" ? selectedPersonId : existingPersonId;
-      const res = await fetch(`/api/trees/${treeId}/parent-links`, {
+      const res = await apiFetch(`/api/trees/${treeId}/parent-links`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -194,7 +196,7 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
   const deletePerson = useMutation({
     mutationFn: async (personId: string) => {
       if (!snapshot) throw new Error("Sin árbol");
-      const res = await fetch(`/api/trees/${treeId}/people/${personId}`, {
+      const res = await apiFetch(`/api/trees/${treeId}/people/${personId}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ expectedVersion: snapshot.tree.contentVersion }),
@@ -263,7 +265,7 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
   }
 
   async function createInvite() {
-    const res = await fetch(`/api/trees/${treeId}/invitations`, {
+    const res = await apiFetch(`/api/trees/${treeId}/invitations`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ role: inviteRole }),
@@ -798,7 +800,7 @@ function SettingsForm({
       </div>
       <Button
         onClick={async () => {
-          const res = await fetch(`/api/trees/${treeId}`, {
+          const res = await apiFetch(`/api/trees/${treeId}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ name: n, description: d || null }),
@@ -829,7 +831,7 @@ function SettingsForm({
               )
             )
               return;
-            const res = await fetch(`/api/trees/${treeId}`, {
+            const res = await apiFetch(`/api/trees/${treeId}`, {
               method: "DELETE",
             });
             if (res.ok) router.push("/dashboard");

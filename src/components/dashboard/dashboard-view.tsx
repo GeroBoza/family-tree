@@ -1,5 +1,7 @@
 "use client";
 
+import { apiFetch } from "@/lib/api-client";
+
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -25,7 +27,7 @@ type TreeRow = {
 };
 
 async function fetchTrees(): Promise<TreeRow[]> {
-  const res = await fetch("/api/trees");
+  const res = await apiFetch("/api/trees");
   if (!res.ok) throw new Error("No se pudieron cargar los árboles");
   const data = await res.json();
   return data.trees;
@@ -45,7 +47,7 @@ export function DashboardView() {
 
   const createMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch("/api/trees", {
+      const res = await apiFetch("/api/trees", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, description: description || null }),

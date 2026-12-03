@@ -9,6 +9,10 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      "@prisma/client": path.resolve(
+        __dirname,
+        "./backend/node_modules/@prisma/client",
+      ),
     },
   },
 });

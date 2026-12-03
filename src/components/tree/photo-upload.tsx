@@ -1,5 +1,7 @@
 "use client";
 
+import { apiFetch } from "@/lib/api-client";
+
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
@@ -76,7 +78,7 @@ export function PhotoUpload({
     setBusy(true);
     setError(null);
     try {
-      const init = await fetch(`/api/trees/${treeId}/uploads`, {
+      const init = await apiFetch(`/api/trees/${treeId}/uploads`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -94,7 +96,7 @@ export function PhotoUpload({
       });
       if (!put.ok) throw new Error("Falló la subida a S3");
 
-      const confirm = await fetch(`/api/trees/${treeId}/uploads`, {
+      const confirm = await apiFetch(`/api/trees/${treeId}/uploads`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

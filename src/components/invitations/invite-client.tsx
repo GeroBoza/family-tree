@@ -1,5 +1,7 @@
 "use client";
 
+import { apiFetch } from "@/lib/api-client";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -15,14 +17,14 @@ export function InviteClient({ token }: { token: string }) {
   const preview = useQuery({
     queryKey: ["invite", token],
     queryFn: async () => {
-      const res = await fetch(`/api/invitations/${encodeURIComponent(token)}`);
+      const res = await apiFetch(`/api/invitations/${encodeURIComponent(token)}`);
       return res.json();
     },
   });
 
   const accept = useMutation({
     mutationFn: async () => {
-      const res = await fetch(`/api/invitations/${encodeURIComponent(token)}`, {
+      const res = await apiFetch(`/api/invitations/${encodeURIComponent(token)}`, {
         method: "POST",
       });
       const body = await res.json();
