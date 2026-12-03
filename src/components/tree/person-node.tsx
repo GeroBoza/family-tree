@@ -62,7 +62,6 @@ function PersonNodeComponent({ data }: NodeProps<PersonFlowNode>) {
           <img
             src={data.photoUrl}
             alt=""
-            crossOrigin="anonymous"
             className="h-full w-full object-cover"
           />
         ) : (
