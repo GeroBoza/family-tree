@@ -77,6 +77,7 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
   const [existingPersonId, setExistingPersonId] = useState("");
   const [additionalParentIds, setAdditionalParentIds] = useState<string[]>([]);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
+  const [inviteCopied, setInviteCopied] = useState(false);
   const [inviteRole, setInviteRole] = useState<"EDITOR" | "VIEWER">("EDITOR");
   const [actionError, setActionError] = useState<string | null>(null);
   const [boardTheme, setBoardTheme] = useState<"light" | "dark">(() => {
@@ -276,6 +277,28 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
       return;
     }
     setInviteUrl(data.url);
+    setInviteCopied(false);
+  }
+
+  async function copyInviteLink() {
+    if (!inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setInviteCopied(true);
+      toast({
+        tone: "success",
+        title: "Enlace copiado",
+        description: "Ya podés pegarlo y compartirlo.",
+        durationMs: 2500,
+      });
+      window.setTimeout(() => setInviteCopied(false), 2000);
+    } catch {
+      toast({
+        tone: "error",
+        title: "No se pudo copiar",
+        description: "Seleccioná el enlace y copialo manualmente.",
+      });
+    }
   }
 
   const sideNav = snapshot ? (
@@ -714,7 +737,13 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+      <Dialog
+        open={inviteOpen}
+        onOpenChange={(open) => {
+          setInviteOpen(open);
+          if (!open) setInviteCopied(false);
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Invitaciones</DialogTitle>
@@ -742,9 +771,10 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
                 <Input readOnly value={inviteUrl} />
                 <Button
                   variant="outline"
-                  onClick={() => void navigator.clipboard.writeText(inviteUrl)}
+                  className="cursor-pointer transition-transform active:scale-[0.98]"
+                  onClick={() => void copyInviteLink()}
                 >
-                  Copiar
+                  {inviteCopied ? "¡Copiado!" : "Copiar"}
                 </Button>
               </div>
             ) : null}
