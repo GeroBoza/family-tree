@@ -13,3 +13,7 @@
   # Las migraciones NO se ejecutan en el build.
   # Corré `npm run db:migrate:deploy` desde un entorno con acceso a MySQL.
   NODE_VERSION = "22"
+  # Next/Netlify embebe env vars en el bundle de servidor (funciones).
+  # Eso es esperado; el scanner no debe fallar el deploy por esos artefactos.
+  # BETTER_AUTH_URL es pública: no la marques como "Contains secret values".
+  SECRETS_SCAN_OMIT_PATHS = ".next/**,.netlify/**"
