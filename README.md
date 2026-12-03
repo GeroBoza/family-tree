@@ -96,7 +96,7 @@ Limpieza de cargas pendientes vencidas: `cleanupExpiredUploads()` en `src/lib/se
 - Migraciones: desde un entorno con acceso a MySQL → `npm run db:migrate:deploy`.
 - Configurar las mismas variables de `.env.example` en Netlify.
 - `BETTER_AUTH_URL` es la URL pública del sitio: **no** marcarla como secret en Netlify.
-- Secretos reales (`DATABASE_URL`, `BETTER_AUTH_SECRET`, `S3_*`) sí pueden marcarse como secret; el scanner omite `.next/**` y `.netlify/**` porque el runtime de servidor los embebe a propósito.
+- El secrets scanner de Netlify falla con Next porque el bundle de servidor incluye `DATABASE_URL` / `BETTER_AUTH_*`. En `netlify.toml` está `SECRETS_SCAN_ENABLED=false` por eso. Para reactivarlo con excepción fina, en el dashboard agregá `SECRETS_SCAN_OMIT_KEYS=DATABASE_URL,BETTER_AUTH_SECRET,BETTER_AUTH_URL` y volvé a poner `SECRETS_SCAN_ENABLED=true`.
 
 ### Conectividad Netlify → MySQL DonWeb
 
