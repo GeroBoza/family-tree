@@ -18,14 +18,14 @@ export type PersonNodeData = {
 export type PersonFlowNode = Node<PersonNodeData, "person">;
 
 /** Altura del centro del avatar (borde superior del nodo → centro del círculo). */
-const AVATAR_CENTER_TOP = 36;
+const AVATAR_CENTER_TOP = 72;
 
 function PersonNodeComponent({ data }: NodeProps<PersonFlowNode>) {
   const deceased = data.vitalStatus === "DECEASED";
   return (
     <div
       className={cn(
-        "relative flex w-[112px] flex-col items-center rounded-3xl px-1 py-1 transition",
+        "relative flex w-[250px] flex-col items-center rounded-3xl px-2 py-2.5 transition",
         data.selected &&
           "ring-2 ring-[var(--color-sage)] ring-offset-2 ring-offset-[var(--xy-background-color,#f7f3ea)]",
       )}
@@ -48,7 +48,7 @@ function PersonNodeComponent({ data }: NodeProps<PersonFlowNode>) {
       />
       <div
         className={cn(
-          "relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-[var(--color-sage-soft)] text-sm font-semibold shadow-md",
+          "relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-[var(--color-sage-soft)] text-xl font-semibold shadow-md",
           deceased && "grayscale",
         )}
         aria-label={
@@ -69,14 +69,14 @@ function PersonNodeComponent({ data }: NodeProps<PersonFlowNode>) {
         )}
         {deceased ? <span className="sr-only">Fallecida/o</span> : null}
       </div>
-      <p className="mt-2 max-w-full truncate text-center text-xs font-medium leading-tight text-[#2c2c2c]">
+      <p className="mt-2 max-w-full truncate text-center text-sm font-medium leading-tight text-[#2c2c2c]">
         {data.firstName}
       </p>
-      <p className="max-w-full truncate text-center text-xs leading-tight text-[#525252]">
+      <p className="max-w-full truncate text-center text-sm leading-tight text-[#525252]">
         {data.lastName}
       </p>
       {data.dateSummary ? (
-        <p className="mt-0.5 max-w-full truncate text-center text-[10px] text-[#737373]">
+        <p className="mt-0.5 max-w-full truncate text-center text-xs text-[#737373]">
           {data.dateSummary}
         </p>
       ) : null}

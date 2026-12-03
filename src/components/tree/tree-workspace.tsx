@@ -303,7 +303,7 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
 
   const sideNav = snapshot ? (
     <nav
-      className="flex h-full flex-col gap-3 p-3 text-sm"
+      className="flex min-h-full flex-col gap-3 p-3 text-sm"
       aria-label="Acciones del árbol"
     >
       <div>
@@ -502,7 +502,7 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
 
   return (
     <div className="relative flex h-[calc(100dvh-3.5rem)] w-full overflow-hidden">
-      <aside className="tree-chrome hidden w-64 shrink-0 border-r md:block">
+      <aside className="tree-chrome scrollbar-hidden hidden h-full w-64 shrink-0 overflow-y-auto border-r md:block">
         {sideNav}
       </aside>
 
@@ -559,7 +559,7 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
       </div>
 
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <SheetContent side="left" className="p-0">
+        <SheetContent side="left" className="scrollbar-hidden overflow-y-auto p-0">
           <SheetTitle className="sr-only">Menú del árbol</SheetTitle>
           {sideNav}
         </SheetContent>

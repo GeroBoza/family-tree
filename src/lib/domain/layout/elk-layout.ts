@@ -10,16 +10,16 @@ import type {
 
 const elk = new ELK();
 
-const PERSON_W = 112;
-const PERSON_H = 140;
+const PERSON_W = 250;
+const PERSON_H = 280;
 const FAMILY_W = 16;
 const FAMILY_H = 16;
 /** Separación horizontal entre miembros de una pareja (borde izquierdo a borde izquierdo). */
-const PARTNER_GAP = PERSON_W + 36;
+const PARTNER_GAP = PERSON_W + 20;
 /** Hueco extra entre una unidad de pareja y el siguiente hermano. */
-const AFTER_COUPLE_GAP = PERSON_W + 48;
+const AFTER_COUPLE_GAP = PERSON_W + 28;
 /** Separación mínima entre personas sueltas en la misma banda. */
-const PERSON_MIN_GAP = PERSON_W + 24;
+const PERSON_MIN_GAP = PERSON_W + 16;
 
 /**
  * Calcula posiciones con ELK (layered, ancestros arriba).
@@ -40,16 +40,16 @@ export async function computeFamilyLayout(input: {
     layoutOptions: {
       "elk.algorithm": "layered",
       "elk.direction": "DOWN",
-      "elk.spacing.nodeNode": "64",
-      "elk.layered.spacing.nodeNodeBetweenLayers": "120",
-      "elk.layered.spacing.edgeNodeBetweenLayers": "28",
-      "elk.spacing.edgeNode": "28",
-      "elk.spacing.edgeEdge": "18",
+      "elk.spacing.nodeNode": "36",
+      "elk.layered.spacing.nodeNodeBetweenLayers": "72",
+      "elk.layered.spacing.edgeNodeBetweenLayers": "20",
+      "elk.spacing.edgeNode": "20",
+      "elk.spacing.edgeEdge": "12",
       "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
       "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
-      "elk.padding": "[48,48,48,48]",
+      "elk.padding": "[32,32,32,32]",
       "elk.separateConnectedComponents": "true",
-      "elk.spacing.componentComponent": "96",
+      "elk.spacing.componentComponent": "56",
     },
     children: graph.nodes.map((n) => ({
       id: n.id,
@@ -261,7 +261,7 @@ function median(values: number[]): number {
 }
 
 /** Espacio mínimo hub → hijos para que se vean tronco + barra de hermanos. */
-const MIN_TRUNK_GAP = 100;
+const MIN_TRUNK_GAP = 64;
 /** Separación hub justo debajo de los progenitores (barra de unión). */
 const UNION_OFFSET = 24;
 
