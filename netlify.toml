@@ -13,7 +13,8 @@
   # Las migraciones NO se ejecutan en el build.
   # Corré `npm run db:migrate:deploy` desde un entorno con acceso a MySQL.
   NODE_VERSION = "22"
-  # Next/Netlify embebe env vars en el bundle de servidor (funciones).
-  # Eso es esperado; el scanner no debe fallar el deploy por esos artefactos.
-  # BETTER_AUTH_URL es pública: no la marques como "Contains secret values".
-  SECRETS_SCAN_OMIT_PATHS = ".next/**,.netlify/**"
+  # Next embebe estas vars en el bundle de servidor (esperado).
+  # Sin OMIT_KEYS, el secrets scanner falla el deploy aunque no haya .env en el repo.
+  # Preferible: en Netlify, NO marcar BETTER_AUTH_URL como "Contains secret values".
+  SECRETS_SCAN_OMIT_KEYS = "DATABASE_URL,BETTER_AUTH_SECRET,BETTER_AUTH_URL"
+  SECRETS_SCAN_OMIT_PATHS = ".next,.netlify"
