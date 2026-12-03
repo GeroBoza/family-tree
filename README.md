@@ -67,7 +67,7 @@ Enlaces reutilizables (7 días), rol `EDITOR` o `VIEWER`, token aleatorio almace
 
 Bucket **privado**. Credenciales solo en servidor. Subida con URL firmada; lectura con URL firmada temporal. Se guarda la clave del objeto.
 
-Variables: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `S3_BUCKET`.
+Variables: `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION`, `S3_BUCKET`, `S3_PREFIX`.
 
 ### CORS del bucket (ejemplo)
 

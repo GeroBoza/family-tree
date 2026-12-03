@@ -25,19 +25,19 @@ function requireEnv(name: string): string {
 
 export function isS3Configured(): boolean {
   return Boolean(
-    process.env.AWS_ACCESS_KEY_ID &&
-      process.env.AWS_SECRET_ACCESS_KEY &&
-      process.env.AWS_REGION &&
-      (process.env.S3_BUCKET || process.env.AWS_BUCKET_NAME),
+    process.env.S3_ACCESS_KEY_ID &&
+      process.env.S3_SECRET_ACCESS_KEY &&
+      process.env.S3_REGION &&
+      process.env.S3_BUCKET,
   );
 }
 
 export function getS3Client(): S3Client {
   return new S3Client({
-    region: requireEnv("AWS_REGION"),
+    region: requireEnv("S3_REGION"),
     credentials: {
-      accessKeyId: requireEnv("AWS_ACCESS_KEY_ID"),
-      secretAccessKey: requireEnv("AWS_SECRET_ACCESS_KEY"),
+      accessKeyId: requireEnv("S3_ACCESS_KEY_ID"),
+      secretAccessKey: requireEnv("S3_SECRET_ACCESS_KEY"),
     },
     // Evita x-amz-checksum-* en URLs firmadas (rompe CORS en uploads del navegador).
     requestChecksumCalculation: "WHEN_REQUIRED",
@@ -46,9 +46,7 @@ export function getS3Client(): S3Client {
 }
 
 export function getBucket(): string {
-  const bucket = process.env.S3_BUCKET || process.env.AWS_BUCKET_NAME;
-  if (!bucket) throw new Error("Falta la variable de entorno S3_BUCKET");
-  return bucket;
+  return requireEnv("S3_BUCKET");
 }
 
 /** Prefijo dentro del bucket (carpeta `family-tree` por defecto). */
