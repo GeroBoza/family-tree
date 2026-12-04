@@ -86,22 +86,28 @@ export function PhotoUpload({
           byteSize: blob.size,
         }),
       });
-      const signed = await init.json();
-      if (!init.ok) throw new Error(signed.error || "No se pudo iniciar la carga");
+      const started = await init.json();
+      if (!init.ok) throw new Error(started.error || "No se pudo iniciar la carga");
 
-      const put = await fetch(signed.url, {
-        method: "PUT",
-        headers: signed.headers,
-        body: blob,
-      });
-      if (!put.ok) throw new Error("Falló la subida a S3");
+      const put = await apiFetch(
+        started.uploadPath ?? `/api/trees/${treeId}/uploads/${started.uploadId}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "image/jpeg" },
+          body: blob,
+        },
+      );
+      if (!put.ok) {
+        const err = await put.json().catch(() => ({}));
+        throw new Error(err.error || "Falló la subida de la imagen");
+      }
 
       const confirm = await apiFetch(`/api/trees/${treeId}/uploads`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "confirm",
-          uploadId: signed.uploadId,
+          uploadId: started.uploadId,
           personId,
           expectedVersion,
         }),
