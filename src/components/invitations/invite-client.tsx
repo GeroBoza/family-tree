@@ -64,7 +64,16 @@ export function InviteClient({ token }: { token: string }) {
             <>
               <p>
                 Te invitaron a <strong>{preview.data.treeName}</strong> como{" "}
-                <strong>{preview.data.role}</strong>.
+                <strong>
+                  {preview.data.role === "ORGANIZER"
+                    ? "Organizador"
+                    : preview.data.role === "EDITOR"
+                      ? "Editor"
+                      : preview.data.role === "VIEWER"
+                        ? "Lector"
+                        : preview.data.role}
+                </strong>
+                .
               </p>
               {!session?.user ? (
                 <div className="flex flex-col gap-2">

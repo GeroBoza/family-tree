@@ -20,11 +20,89 @@ import { FiliationEdge } from "./filiation-edge";
 import { captureReactFlowPng } from "./export-png";
 import type { TreeSnapshot } from "./types";
 import { loadViewport, saveViewport } from "@/lib/viewport";
+import { apiFetch } from "@/lib/api-client";
 
 const nodeTypes = { person: PersonNode, family: FamilyNode };
 const edgeTypes = { filiation: FiliationEdge };
 
-function toFlow(snapshot: TreeSnapshot, selectedId: string | null) {
+const FAMILY_W = 16;
+const FAMILY_H = 16;
+const UNION_OFFSET = 24;
+const MIN_TRUNK_GAP = 64;
+
+type FamilyNodeData = {
+  label?: string;
+  parentIds?: string[];
+  childIds?: string[];
+};
+
+function median(values: number[]): number {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0
+    ? (sorted[mid - 1]! + sorted[mid]!) / 2
+    : sorted[mid]!;
+}
+
+/** Recentra hubs family tras mover personas (mismo criterio que el backend). */
+function recenterFamilyHubs(nodes: Node[]): Node[] {
+  const next = nodes.map((n) => ({
+    ...n,
+    position: { ...n.position },
+    data: { ...(n.data as object) },
+  }));
+  const map = new Map(next.map((n) => [n.id, n]));
+
+  for (const family of next.filter((n) => n.type === "family")) {
+    const data = family.data as FamilyNodeData;
+    const parents = (data.parentIds ?? [])
+      .map((id) => map.get(`person:${id}`))
+      .filter((n): n is Node => n != null);
+    const children = (data.childIds ?? [])
+      .map((id) => map.get(`person:${id}`))
+      .filter((n): n is Node => n != null);
+    if (!children.length) continue;
+
+    if (parents.length >= 2) {
+      const parentY = median(parents.map((p) => p.position.y));
+      for (const parent of parents) parent.position.y = parentY;
+    }
+
+    const parentCenters = parents.map((p) => {
+      const w = typeof p.width === "number" ? p.width : 250;
+      return p.position.x + w / 2;
+    });
+    const childCenters = children.map((c) => {
+      const w = typeof c.width === "number" ? c.width : 250;
+      return c.position.x + w / 2;
+    });
+
+    const hubCenterX = parentCenters.length
+      ? (Math.min(...parentCenters) + Math.max(...parentCenters)) / 2
+      : (Math.min(...childCenters) + Math.max(...childCenters)) / 2;
+
+    const parentBottom = parents.length
+      ? Math.max(
+          ...parents.map((p) => {
+            const h = typeof p.height === "number" ? p.height : 280;
+            return p.position.y + h;
+          }),
+        )
+      : Math.min(...children.map((c) => c.position.y)) - MIN_TRUNK_GAP;
+
+    family.position.x = hubCenterX - FAMILY_W / 2;
+    family.position.y = parentBottom + UNION_OFFSET;
+  }
+
+  return next;
+}
+
+function toFlow(
+  snapshot: TreeSnapshot,
+  selectedId: string | null,
+  canArrange: boolean,
+) {
   const peopleById = new Map(snapshot.people.map((p) => [p.id, p]));
   const nodes: Node[] = snapshot.layout.nodes.map((n) => {
     if (n.kind === "family") {
@@ -32,7 +110,11 @@ function toFlow(snapshot: TreeSnapshot, selectedId: string | null) {
         id: n.id,
         type: "family",
         position: { x: n.x, y: n.y },
-        data: { label: n.label },
+        data: {
+          label: n.label,
+          parentIds: n.parentIds,
+          childIds: n.childIds,
+        } satisfies FamilyNodeData,
         draggable: false,
         selectable: false,
       };
@@ -51,7 +133,7 @@ function toFlow(snapshot: TreeSnapshot, selectedId: string | null) {
         vitalStatus: person?.vitalStatus ?? "UNKNOWN",
         selected: selectedId === n.personId,
       },
-      draggable: false,
+      draggable: canArrange,
     } satisfies PersonFlowNode;
   });
 
@@ -66,7 +148,6 @@ function toFlow(snapshot: TreeSnapshot, selectedId: string | null) {
     if (isPartnership) {
       const a = positionById.get(e.source);
       const b = positionById.get(e.target);
-      // Orientar siempre de izquierda → derecha para un vínculo horizontal limpio.
       const sourceIsLeft = !a || !b ? true : a.x <= b.x;
       const source = sourceIsLeft ? e.source : e.target;
       const target = sourceIsLeft ? e.target : e.source;
@@ -126,13 +207,20 @@ function BoardInner({
   onSelectPerson,
   userId,
   boardTheme,
+  onLayoutSaved,
 }: {
   snapshot: TreeSnapshot;
   selectedPersonId: string | null;
   onSelectPerson: (id: string | null) => void;
   userId: string;
   boardTheme: "light" | "dark";
+  onLayoutSaved?: () => void;
 }) {
+  const canArrange =
+    snapshot.canArrangeLayout === true ||
+    snapshot.role === "OWNER" ||
+    snapshot.role === "ORGANIZER";
+
   const { fitView, setCenter, getViewport, setViewport, getNodes } =
     useReactFlow();
   const structureKey = useMemo(
@@ -146,15 +234,18 @@ function BoardInner({
   );
 
   const flow = useMemo(
-    () => toFlow(snapshot, selectedPersonId),
-    [snapshot, selectedPersonId],
+    () => toFlow(snapshot, selectedPersonId, canArrange),
+    [snapshot, selectedPersonId, canArrange],
   );
   const [nodes, setNodes, onNodesChange] = useNodesState(flow.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(flow.edges);
   const prevStructure = useRef(structureKey);
   const hydrated = useRef(false);
+  const dragging = useRef(false);
+  const saving = useRef(false);
 
   useEffect(() => {
+    if (dragging.current) return;
     setNodes(flow.nodes);
     setEdges(flow.edges);
   }, [flow.nodes, flow.edges, setNodes, setEdges]);
@@ -172,7 +263,6 @@ function BoardInner({
     }
     if (prevStructure.current !== structureKey) {
       prevStructure.current = structureKey;
-      // Conservar viewport; no fitView automático al editar biografía/foto
     }
   }, [structureKey, fitView, setViewport, userId, snapshot.tree.id]);
 
@@ -193,6 +283,56 @@ function BoardInner({
     [onSelectPerson],
   );
 
+  const onNodeDragStart = useCallback(() => {
+    dragging.current = true;
+  }, []);
+
+  const onNodeDragStop = useCallback(
+    async (_event: MouseEvent | TouchEvent, node: Node) => {
+      dragging.current = false;
+      if (!canArrange || saving.current || node.type !== "person") return;
+
+      setNodes((curr) => recenterFamilyHubs(curr));
+
+      const moved = {
+        personId: (node.data as PersonFlowNode["data"]).personId,
+        x: node.position.x,
+        y: node.position.y,
+      };
+
+      saving.current = true;
+      try {
+        const res = await apiFetch(`/api/trees/${snapshot.tree.id}/layout`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            expectedVersion: snapshot.tree.contentVersion,
+            positions: [moved],
+          }),
+        });
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          console.error("[layout]", body.error || res.statusText);
+          setNodes(flow.nodes);
+          return;
+        }
+        onLayoutSaved?.();
+      } catch (err) {
+        console.error("[layout]", err);
+        setNodes(flow.nodes);
+      } finally {
+        saving.current = false;
+      }
+    },
+    [
+      canArrange,
+      flow.nodes,
+      onLayoutSaved,
+      setNodes,
+      snapshot.tree.contentVersion,
+      snapshot.tree.id,
+    ],
+  );
+
   useEffect(() => {
     const api = window as unknown as {
       __origenesFitView?: () => void;
@@ -210,7 +350,7 @@ function BoardInner({
           (n.data as PersonFlowNode["data"]).personId === personId,
       );
       if (node) {
-        void setCenter(node.position.x + 56, node.position.y + 70, {
+        void setCenter(node.position.x + 100, node.position.y + 116, {
           zoom: 1.1,
           duration: 500,
         });
@@ -239,7 +379,9 @@ function BoardInner({
       edgeTypes={edgeTypes}
       onNodeClick={onNodeClick}
       onPaneClick={() => onSelectPerson(null)}
-      nodesDraggable={false}
+      onNodeDragStart={onNodeDragStart}
+      onNodeDragStop={onNodeDragStop}
+      nodesDraggable={canArrange}
       nodesConnectable={false}
       elementsSelectable
       panOnDrag
@@ -293,6 +435,7 @@ export function TreeBoard(props: {
   onSelectPerson: (id: string | null) => void;
   userId: string;
   boardTheme: "light" | "dark";
+  onLayoutSaved?: () => void;
 }) {
   return (
     <ReactFlowProvider>

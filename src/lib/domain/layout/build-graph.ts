@@ -12,11 +12,60 @@ function parentSetKey(parentIds: string[]): string {
   return [...parentIds].sort().join("|");
 }
 
+function coupleKey(a: string, b: string): string {
+  return parentSetKey([a, b]);
+}
+
+/**
+ * Resuelve el set de padres a una clave de hub familiar.
+ * Si los padres son (subconjunto de) una única pareja CURRENT, unifica en esa pareja
+ * para que hermanos con links incompletos compartan un solo círculo de unión.
+ */
+function resolveFamilyKey(
+  parentIds: string[],
+  currentCouples: Set<string>,
+): { key: string; hubParentIds: string[] } {
+  const sorted = [...new Set(parentIds)].sort();
+  const exact = parentSetKey(sorted);
+
+  if (sorted.length === 0) {
+    return { key: exact, hubParentIds: sorted };
+  }
+
+  if (sorted.length === 2 && currentCouples.has(exact)) {
+    return { key: exact, hubParentIds: sorted };
+  }
+
+  const supersets = [...currentCouples].filter((ck) => {
+    const [a, b] = ck.split("|");
+    return sorted.every((p) => p === a || p === b);
+  });
+
+  if (supersets.length === 1) {
+    const key = supersets[0]!;
+    return { key, hubParentIds: key.split("|") };
+  }
+
+  if (sorted.length === 1) {
+    const containing = [...currentCouples].filter((ck) => {
+      const parts = ck.split("|");
+      return parts.includes(sorted[0]!);
+    });
+    if (containing.length === 1) {
+      const key = containing[0]!;
+      return { key, hubParentIds: key.split("|") };
+    }
+  }
+
+  return { key: exact, hubParentIds: sorted };
+}
+
 /**
  * Transforma el dominio familiar en un grafo visual.
  * - Una miniatura por persona.
- * - Nodos auxiliares "family" agrupan exactamente el mismo conjunto de progenitores.
- * - Parejas son aristas simétricas; filiación pasa por el nodo family cuando hay progenitores.
+ * - Nodos auxiliares "family" agrupan el mismo conjunto de progenitores
+ *   (fusionando subconjuntos de una pareja CURRENT).
+ * - Parejas son aristas simétricas; filiación pasa por el nodo family.
  */
 export function buildVisualGraph(input: {
   people: LayoutPerson[];
@@ -33,6 +82,12 @@ export function buildVisualGraph(input: {
     a.id.localeCompare(b.id),
   );
 
+  const currentCouples = new Set(
+    partnerships
+      .filter((p) => p.status === "CURRENT")
+      .map((p) => coupleKey(p.personAId, p.personBId)),
+  );
+
   const nodes: VisualNode[] = people.map((p) => ({
     id: `person:${p.id}`,
     kind: "person" as const,
@@ -42,7 +97,6 @@ export function buildVisualGraph(input: {
 
   const edges: VisualEdge[] = [];
 
-  // Agrupar hijos por conjunto exacto de progenitores
   const childToParents = new Map<string, string[]>();
   for (const link of parentLinks) {
     const list = childToParents.get(link.childId) ?? [];
@@ -60,10 +114,13 @@ export function buildVisualGraph(input: {
   )) {
     const uniqueParents = [...new Set(parents)].sort();
     if (uniqueParents.length === 0) continue;
-    const key = parentSetKey(uniqueParents);
+    const { key, hubParentIds } = resolveFamilyKey(
+      uniqueParents,
+      currentCouples,
+    );
     let group = familyGroups.get(key);
     if (!group) {
-      group = { parentIds: uniqueParents, childIds: [] };
+      group = { parentIds: hubParentIds, childIds: [] };
       familyGroups.set(key, group);
     }
     group.childIds.push(childId);
@@ -115,6 +172,5 @@ export function buildVisualGraph(input: {
     });
   }
 
-  // Personas sin relaciones quedan como nodos sueltos (ya incluidas)
   return { nodes, edges };
 }

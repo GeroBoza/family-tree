@@ -84,9 +84,10 @@ Usuario demo del seed: `demo@origenes.local` / `Demo1234!`
 
 ## Roles
 
-- `OWNER`: administra árbol, miembros e invitaciones; edita; puede eliminar el árbol.
-- `EDITOR`: crea/edita personas y relaciones.
-- `VIEWER`: consulta.
+- `OWNER` (Propietario): administra árbol, miembros e invitaciones; edita; arrastra layout; puede eliminar el árbol.
+- `ORGANIZER` (Organizador): edita personas/relaciones y arrastra la disposición compartida del árbol.
+- `EDITOR` (Editor): crea/edita personas y relaciones (sin mover nodos).
+- `VIEWER` (Lector): consulta.
 
 ## Invitaciones
 

@@ -110,7 +110,17 @@ export function DashboardView() {
               <CardHeader>
                 <div className="flex items-start justify-between gap-2">
                   <CardTitle>{row.tree.name}</CardTitle>
-                  <Badge>{row.role}</Badge>
+                  <Badge>
+                    {row.role === "OWNER"
+                      ? "Propietario"
+                      : row.role === "ORGANIZER"
+                        ? "Organizador"
+                        : row.role === "EDITOR"
+                          ? "Editor"
+                          : row.role === "VIEWER"
+                            ? "Lector"
+                            : row.role}
+                  </Badge>
                 </div>
                 <CardDescription>
                   {row.tree.description || "Sin descripción"}

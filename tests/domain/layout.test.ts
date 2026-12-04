@@ -105,6 +105,43 @@ describe("grafo visual", () => {
     }
   });
 
+  it("fusiona hijos con links incompletos en un solo hub si los padres son pareja CURRENT", () => {
+    const graph = buildVisualGraph({
+      people: [
+        { id: "patricia", firstName: "Patricia", lastName: "Asset", vitalStatus: "LIVING", birthSummary: null, photoUrl: null },
+        { id: "gabriel", firstName: "Gabriel", lastName: "Boza", vitalStatus: "LIVING", birthSummary: null, photoUrl: null },
+        { id: "geronimo", firstName: "Geronimo", lastName: "Boza", vitalStatus: "LIVING", birthSummary: null, photoUrl: null },
+        { id: "agustina", firstName: "Maria", lastName: "Boza", vitalStatus: "LIVING", birthSummary: null, photoUrl: null },
+        { id: "martina", firstName: "Martina", lastName: "Boza", vitalStatus: "LIVING", birthSummary: null, photoUrl: null },
+      ],
+      parentLinks: [
+        { parentId: "patricia", childId: "geronimo", role: "MOTHER" },
+        { parentId: "gabriel", childId: "geronimo", role: "FATHER" },
+        // Hermanas solo con un progenitor linkeado
+        { parentId: "gabriel", childId: "agustina", role: "FATHER" },
+        { parentId: "gabriel", childId: "martina", role: "FATHER" },
+      ],
+      partnerships: [
+        {
+          id: "couple",
+          personAId: "patricia",
+          personBId: "gabriel",
+          type: "PARTNERSHIP",
+          status: "CURRENT",
+        },
+      ],
+    });
+
+    const families = graph.nodes.filter((n) => n.kind === "family");
+    expect(families).toHaveLength(1);
+    expect(families[0]!.childIds?.sort()).toEqual([
+      "agustina",
+      "geronimo",
+      "martina",
+    ]);
+    expect(families[0]!.parentIds?.sort()).toEqual(["gabriel", "patricia"]);
+  });
+
   it("coloca el hub de unión entre los progenitores y deja tronco hacia los hijos", async () => {
     const result = await computeFamilyLayout({
       people: [

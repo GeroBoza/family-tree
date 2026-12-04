@@ -31,7 +31,8 @@ export type TreeSnapshot = {
     contentVersion: number;
     updatedAt: string;
   };
-  role: "OWNER" | "EDITOR" | "VIEWER";
+  role: "OWNER" | "ORGANIZER" | "EDITOR" | "VIEWER";
+  canArrangeLayout?: boolean;
   people: TreePerson[];
   parentLinks: Array<{
     id: string;

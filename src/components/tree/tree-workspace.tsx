@@ -76,9 +76,13 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
   const [relationDraft, setRelationDraft] = useState<RelationDraft | null>(null);
   const [existingPersonId, setExistingPersonId] = useState("");
   const [additionalParentIds, setAdditionalParentIds] = useState<string[]>([]);
+  /** Otro progenitor opcional al agregar padre/madre. */
+  const [otherParentId, setOtherParentId] = useState("");
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
-  const [inviteRole, setInviteRole] = useState<"EDITOR" | "VIEWER">("EDITOR");
+  const [inviteRole, setInviteRole] = useState<
+    "ORGANIZER" | "EDITOR" | "VIEWER"
+  >("EDITOR");
   const [actionError, setActionError] = useState<string | null>(null);
   const [boardTheme, setBoardTheme] = useState<"light" | "dark">(() => {
     if (typeof window === "undefined") return "light";
@@ -109,9 +113,27 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
   });
 
   const snapshot = query.data;
-  const canEdit = snapshot?.role === "OWNER" || snapshot?.role === "EDITOR";
+  const canEdit =
+    snapshot?.role === "OWNER" ||
+    snapshot?.role === "ORGANIZER" ||
+    snapshot?.role === "EDITOR";
+  const canArrange =
+    snapshot?.canArrangeLayout === true ||
+    snapshot?.role === "OWNER" ||
+    snapshot?.role === "ORGANIZER";
   const isOwner = snapshot?.role === "OWNER";
   const selectedPerson = snapshot?.people.find((p) => p.id === selectedPersonId);
+
+  const roleLabel =
+    snapshot?.role === "OWNER"
+      ? "Propietario"
+      : snapshot?.role === "ORGANIZER"
+        ? "Organizador"
+        : snapshot?.role === "EDITOR"
+          ? "Editor"
+          : snapshot?.role === "VIEWER"
+            ? "Lector"
+            : snapshot?.role;
 
   const invalidate = useCallback(() => {
     setRefreshNote("Actualizado");
@@ -141,6 +163,7 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
     setRelationDraft(draft);
     setExistingPersonId("");
     setAdditionalParentIds([]);
+    setOtherParentId("");
     setActionError(null);
     setLinkOpen(true);
   }
@@ -166,6 +189,7 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
         return existingPersonId;
       }
 
+      let version = snapshot.tree.contentVersion;
       const parentId =
         relationDraft.kind === "parent" ? existingPersonId : selectedPersonId;
       const childId =
@@ -174,7 +198,7 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          expectedVersion: snapshot.tree.contentVersion,
+          expectedVersion: version,
           parentId,
           childId,
           role: relationDraft.role,
@@ -182,6 +206,29 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Error");
+      version = data.contentVersion ?? version + 1;
+
+      if (
+        relationDraft.kind === "parent" &&
+        otherParentId &&
+        otherParentId !== existingPersonId
+      ) {
+        const otherRole =
+          relationDraft.role === "FATHER" ? "MOTHER" : "FATHER";
+        const res2 = await apiFetch(`/api/trees/${treeId}/parent-links`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            expectedVersion: version,
+            parentId: otherParentId,
+            childId: selectedPersonId,
+            role: otherRole,
+          }),
+        });
+        const data2 = await res2.json();
+        if (!res2.ok) throw new Error(data2.error || "Error");
+      }
+
       return existingPersonId;
     },
     onSuccess: (id) => {
@@ -310,7 +357,13 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
         <p className="font-[family-name:var(--font-display)] text-lg leading-tight">
           {snapshot.tree.name}
         </p>
-        <Badge className="mt-1">{snapshot.role}</Badge>
+        <Badge className="mt-1">{roleLabel}</Badge>
+        {canArrange ? (
+          <p className="mt-2 text-[11px] leading-relaxed text-neutral-500">
+            Podés arrastrar personas para acomodar el árbol. Los cambios se
+            guardan para todos.
+          </p>
+        ) : null}
       </div>
       <Button variant="outline" size="sm" asChild>
         <Link href="/dashboard">
@@ -555,6 +608,7 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
           onSelectPerson={(id) => {
             setSelectedPersonId(id);
           }}
+          onLayoutSaved={invalidate}
         />
       </div>
 
@@ -635,6 +689,8 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
               onClick={() => {
                 if (!selectedPersonId || !relationDraft) return;
                 setLinkOpen(false);
+                const otherRole =
+                  relationDraft.role === "FATHER" ? "MOTHER" : "FATHER";
                 const relation: PersonRelationInput =
                   relationDraft.kind === "partner"
                     ? {
@@ -647,6 +703,9 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
                           kind: "parent",
                           ofPersonId: selectedPersonId,
                           role: relationDraft.role,
+                          additionalParentIds: otherParentId
+                            ? [{ id: otherParentId, role: otherRole }]
+                            : undefined,
                         }
                       : {
                           kind: "child",
@@ -676,7 +735,13 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
             </Button>
 
             <div className="space-y-1">
-              <Label htmlFor="existing-person">O elegir existente</Label>
+              <Label htmlFor="existing-person">
+                {relationDraft?.kind === "parent"
+                  ? relationDraft.role === "FATHER"
+                    ? "Padre (existente)"
+                    : "Madre (existente)"
+                  : "O elegir existente"}
+              </Label>
               <select
                 id="existing-person"
                 className="h-11 w-full rounded-2xl border border-[var(--color-border)] bg-white px-3"
@@ -685,7 +750,10 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
               >
                 <option value="">Seleccionar…</option>
                 {snapshot.people
-                  .filter((p) => p.id !== selectedPersonId)
+                  .filter(
+                    (p) =>
+                      p.id !== selectedPersonId && p.id !== otherParentId,
+                  )
                   .map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.firstName} {p.lastName}
@@ -693,6 +761,40 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
                   ))}
               </select>
             </div>
+
+            {relationDraft?.kind === "parent" ? (
+              <div className="space-y-1">
+                <Label htmlFor="other-parent">
+                  {relationDraft.role === "FATHER"
+                    ? "Madre (opcional)"
+                    : "Padre (opcional)"}
+                </Label>
+                <select
+                  id="other-parent"
+                  className="h-11 w-full rounded-2xl border border-[var(--color-border)] bg-white px-3"
+                  value={otherParentId}
+                  onChange={(e) => setOtherParentId(e.target.value)}
+                >
+                  <option value="">Ninguno…</option>
+                  {snapshot.people
+                    .filter(
+                      (p) =>
+                        p.id !== selectedPersonId &&
+                        p.id !== existingPersonId,
+                    )
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.firstName} {p.lastName}
+                      </option>
+                    ))}
+                </select>
+                <p className="text-xs text-neutral-500">
+                  Si ya está en el árbol, podés vincular{" "}
+                  {relationDraft.role === "FATHER" ? "la madre" : "el padre"}{" "}
+                  en el mismo paso (al crear o al vincular).
+                </p>
+              </div>
+            ) : null}
 
             {relationDraft?.kind === "child" ? (
               <div className="space-y-1">
@@ -759,11 +861,14 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
               className="h-11 w-full rounded-2xl border border-[var(--color-border)] bg-white px-3"
               value={inviteRole}
               onChange={(e) =>
-                setInviteRole(e.target.value as "EDITOR" | "VIEWER")
+                setInviteRole(
+                  e.target.value as "ORGANIZER" | "EDITOR" | "VIEWER",
+                )
               }
             >
-              <option value="EDITOR">EDITOR</option>
-              <option value="VIEWER">VIEWER</option>
+              <option value="ORGANIZER">Organizador (edita + mueve)</option>
+              <option value="EDITOR">Editor</option>
+              <option value="VIEWER">Lector</option>
             </select>
             <Button onClick={() => void createInvite()}>Crear enlace</Button>
             {inviteUrl ? (
@@ -792,6 +897,9 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
             name={snapshot.tree.name}
             description={snapshot.tree.description}
             peopleCount={snapshot.people.length}
+            contentVersion={snapshot.tree.contentVersion}
+            canArrange={!!canArrange}
+            isOwner={isOwner}
             onDone={invalidate}
           />
         </DialogContent>
@@ -805,18 +913,25 @@ function SettingsForm({
   name,
   description,
   peopleCount,
+  contentVersion,
+  canArrange,
+  isOwner,
   onDone,
 }: {
   treeId: string;
   name: string;
   description: string | null;
   peopleCount: number;
+  contentVersion: number;
+  canArrange: boolean;
+  isOwner: boolean;
   onDone: () => void;
 }) {
   const router = useRouter();
   const [n, setN] = useState(name);
   const [d, setD] = useState(description ?? "");
   const [msg, setMsg] = useState<string | null>(null);
+  const [resetting, setResetting] = useState(false);
 
   return (
     <div className="space-y-4">
@@ -845,31 +960,71 @@ function SettingsForm({
       >
         Guardar
       </Button>
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm">
-        <p className="font-medium text-red-800">Eliminar árbol</p>
-        <p className="mt-1 text-red-700">
-          Se eliminarán permanentemente {peopleCount} personas, todas las
-          relaciones, membresías e invitaciones de este árbol.
-        </p>
-        <Button
-          className="mt-3"
-          variant="destructive"
-          onClick={async () => {
-            if (
-              !window.confirm(
-                "¿Eliminar definitivamente este árbol y todo su contenido?",
+      {canArrange ? (
+        <div className="rounded-2xl border border-[var(--color-border)] p-3 text-sm">
+          <p className="font-medium">Disposición del árbol</p>
+          <p className="mt-1 text-neutral-600">
+            Vuelve al layout automático y borra las posiciones guardadas.
+          </p>
+          <Button
+            className="mt-3"
+            variant="outline"
+            disabled={resetting}
+            onClick={async () => {
+              if (
+                !window.confirm(
+                  "¿Restablecer la disposición automática del árbol?",
+                )
               )
-            )
-              return;
-            const res = await apiFetch(`/api/trees/${treeId}`, {
-              method: "DELETE",
-            });
-            if (res.ok) router.push("/dashboard");
-          }}
-        >
-          Eliminar definitivamente
-        </Button>
-      </div>
+                return;
+              setResetting(true);
+              try {
+                const res = await apiFetch(`/api/trees/${treeId}/layout`, {
+                  method: "DELETE",
+                  body: JSON.stringify({ expectedVersion: contentVersion }),
+                });
+                const body = await res.json().catch(() => ({}));
+                if (!res.ok) setMsg(body.error || "No se pudo restablecer");
+                else {
+                  setMsg("Disposición restablecida");
+                  onDone();
+                }
+              } finally {
+                setResetting(false);
+              }
+            }}
+          >
+            {resetting ? "Restableciendo…" : "Restablecer disposición"}
+          </Button>
+        </div>
+      ) : null}
+      {isOwner ? (
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm">
+          <p className="font-medium text-red-800">Eliminar árbol</p>
+          <p className="mt-1 text-red-700">
+            Se eliminarán permanentemente {peopleCount} personas, todas las
+            relaciones, membresías e invitaciones de este árbol.
+          </p>
+          <Button
+            className="mt-3"
+            variant="destructive"
+            onClick={async () => {
+              if (
+                !window.confirm(
+                  "¿Eliminar definitivamente este árbol y todo su contenido?",
+                )
+              )
+                return;
+              const res = await apiFetch(`/api/trees/${treeId}`, {
+                method: "DELETE",
+              });
+              if (res.ok) router.push("/dashboard");
+            }}
+          >
+            Eliminar definitivamente
+          </Button>
+        </div>
+      ) : null}
       {msg ? <p className="text-sm">{msg}</p> : null}
     </div>
   );

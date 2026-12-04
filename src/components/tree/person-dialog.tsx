@@ -71,7 +71,12 @@ function formFromPerson(person: TreePerson) {
 }
 
 export type PersonRelationInput =
-  | { kind: "parent"; ofPersonId: string; role: "FATHER" | "MOTHER" }
+  | {
+      kind: "parent";
+      ofPersonId: string;
+      role: "FATHER" | "MOTHER";
+      additionalParentIds?: Array<{ id: string; role: "FATHER" | "MOTHER" }>;
+    }
   | {
       kind: "child";
       ofPersonId: string;
