@@ -25,78 +25,11 @@ import { apiFetch } from "@/lib/api-client";
 const nodeTypes = { person: PersonNode, family: FamilyNode };
 const edgeTypes = { filiation: FiliationEdge };
 
-const FAMILY_W = 16;
-const FAMILY_H = 16;
-const UNION_OFFSET = 24;
-const MIN_TRUNK_GAP = 64;
-
 type FamilyNodeData = {
   label?: string;
   parentIds?: string[];
   childIds?: string[];
 };
-
-function median(values: number[]): number {
-  if (!values.length) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 0
-    ? (sorted[mid - 1]! + sorted[mid]!) / 2
-    : sorted[mid]!;
-}
-
-/** Recentra hubs family tras mover personas (mismo criterio que el backend). */
-function recenterFamilyHubs(nodes: Node[]): Node[] {
-  const next = nodes.map((n) => ({
-    ...n,
-    position: { ...n.position },
-    data: { ...(n.data as object) },
-  }));
-  const map = new Map(next.map((n) => [n.id, n]));
-
-  for (const family of next.filter((n) => n.type === "family")) {
-    const data = family.data as FamilyNodeData;
-    const parents = (data.parentIds ?? [])
-      .map((id) => map.get(`person:${id}`))
-      .filter((n): n is Node => n != null);
-    const children = (data.childIds ?? [])
-      .map((id) => map.get(`person:${id}`))
-      .filter((n): n is Node => n != null);
-    if (!children.length) continue;
-
-    if (parents.length >= 2) {
-      const parentY = median(parents.map((p) => p.position.y));
-      for (const parent of parents) parent.position.y = parentY;
-    }
-
-    const parentCenters = parents.map((p) => {
-      const w = typeof p.width === "number" ? p.width : 250;
-      return p.position.x + w / 2;
-    });
-    const childCenters = children.map((c) => {
-      const w = typeof c.width === "number" ? c.width : 250;
-      return c.position.x + w / 2;
-    });
-
-    const hubCenterX = parentCenters.length
-      ? (Math.min(...parentCenters) + Math.max(...parentCenters)) / 2
-      : (Math.min(...childCenters) + Math.max(...childCenters)) / 2;
-
-    const parentBottom = parents.length
-      ? Math.max(
-          ...parents.map((p) => {
-            const h = typeof p.height === "number" ? p.height : 280;
-            return p.position.y + h;
-          }),
-        )
-      : Math.min(...children.map((c) => c.position.y)) - MIN_TRUNK_GAP;
-
-    family.position.x = hubCenterX - FAMILY_W / 2;
-    family.position.y = parentBottom + UNION_OFFSET;
-  }
-
-  return next;
-}
 
 function toFlow(
   snapshot: TreeSnapshot,
@@ -291,8 +224,6 @@ function BoardInner({
     async (_event: MouseEvent | TouchEvent, node: Node) => {
       dragging.current = false;
       if (!canArrange || saving.current || node.type !== "person") return;
-
-      setNodes((curr) => recenterFamilyHubs(curr));
 
       const moved = {
         personId: (node.data as PersonFlowNode["data"]).personId,
