@@ -2,7 +2,7 @@
 
 import { apiFetch } from "@/lib/api-client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -61,7 +61,9 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
   const { data: session } = useSession();
   const { toast } = useToast();
   const qc = useQueryClient();
+  const router = useRouter();
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
+  const [focusedFromQuery, setFocusedFromQuery] = useState(false);
   const [personOpen, setPersonOpen] = useState(false);
   const [personMode, setPersonMode] = useState<"create" | "edit">("edit");
   const [createRelation, setCreateRelation] = useState<PersonRelationInput | undefined>();
@@ -149,6 +151,29 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
     window.setTimeout(() => setRefreshNote(null), 1500);
     void qc.invalidateQueries({ queryKey: ["tree", treeId] });
   }, [qc, treeId]);
+
+  useEffect(() => {
+    setFocusedFromQuery(false);
+  }, [treeId]);
+
+  useEffect(() => {
+    if (!snapshot || focusedFromQuery) return;
+    const personParam = new URLSearchParams(window.location.search).get(
+      "person",
+    );
+    if (!personParam) {
+      setFocusedFromQuery(true);
+      return;
+    }
+    const exists = snapshot.people.some((p) => p.id === personParam);
+    if (!exists) {
+      setFocusedFromQuery(true);
+      return;
+    }
+    setSelectedPersonId(personParam);
+    setFocusedFromQuery(true);
+    window.setTimeout(() => centerPerson(personParam), 350);
+  }, [snapshot, focusedFromQuery]);
 
   function openCreate(opts?: {
     relation?: PersonRelationInput;
@@ -744,6 +769,11 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
           boardTheme={boardTheme}
           onSelectPerson={(id) => {
             setSelectedPersonId(id);
+          }}
+          onOpenLinkedTree={(link) => {
+            router.push(
+              `/arboles/${link.treeId}?person=${encodeURIComponent(link.personId)}`,
+            );
           }}
           onLayoutSaved={invalidate}
         />
