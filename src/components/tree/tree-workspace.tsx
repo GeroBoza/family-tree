@@ -78,6 +78,15 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
   const [additionalParentIds, setAdditionalParentIds] = useState<string[]>([]);
   /** Otro progenitor opcional al agregar padre/madre. */
   const [otherParentId, setOtherParentId] = useState("");
+  /** Valores iniciales al abrir el diálogo de progenitores (para detectar cambios). */
+  const [initialPrimaryParentId, setInitialPrimaryParentId] = useState("");
+  const [initialOtherParentId, setInitialOtherParentId] = useState("");
+  const [initialPrimaryLinkId, setInitialPrimaryLinkId] = useState<string | null>(
+    null,
+  );
+  const [initialOtherLinkId, setInitialOtherLinkId] = useState<string | null>(
+    null,
+  );
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
   const [inviteRole, setInviteRole] = useState<
@@ -159,21 +168,128 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
     setPersonOpen(true);
   }
 
+  function findParentLink(
+    childId: string,
+    role: "FATHER" | "MOTHER",
+  ): { id: string; parentId: string } | null {
+    if (!snapshot) return null;
+    const links = snapshot.parentLinks
+      .filter((l) => l.childId === childId && l.role === role)
+      .sort((a, b) => a.id.localeCompare(b.id));
+    const first = links[0];
+    return first ? { id: first.id, parentId: first.parentId } : null;
+  }
+
   function openRelationChooser(draft: RelationDraft) {
     setRelationDraft(draft);
-    setExistingPersonId("");
     setAdditionalParentIds([]);
-    setOtherParentId("");
     setActionError(null);
+
+    if (draft.kind === "parent" && selectedPersonId && snapshot) {
+      const father = findParentLink(selectedPersonId, "FATHER");
+      const mother = findParentLink(selectedPersonId, "MOTHER");
+      if (draft.role === "FATHER") {
+        setExistingPersonId(father?.parentId ?? "");
+        setOtherParentId(mother?.parentId ?? "");
+        setInitialPrimaryParentId(father?.parentId ?? "");
+        setInitialOtherParentId(mother?.parentId ?? "");
+        setInitialPrimaryLinkId(father?.id ?? null);
+        setInitialOtherLinkId(mother?.id ?? null);
+      } else {
+        setExistingPersonId(mother?.parentId ?? "");
+        setOtherParentId(father?.parentId ?? "");
+        setInitialPrimaryParentId(mother?.parentId ?? "");
+        setInitialOtherParentId(father?.parentId ?? "");
+        setInitialPrimaryLinkId(mother?.id ?? null);
+        setInitialOtherLinkId(father?.id ?? null);
+      }
+    } else {
+      setExistingPersonId("");
+      setOtherParentId("");
+      setInitialPrimaryParentId("");
+      setInitialOtherParentId("");
+      setInitialPrimaryLinkId(null);
+      setInitialOtherLinkId(null);
+    }
+
     setLinkOpen(true);
+  }
+
+  async function postParentLink(input: {
+    version: number;
+    parentId: string;
+    childId: string;
+    role: "FATHER" | "MOTHER";
+  }) {
+    const res = await apiFetch(`/api/trees/${treeId}/parent-links`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        expectedVersion: input.version,
+        parentId: input.parentId,
+        childId: input.childId,
+        role: input.role,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Error");
+    return (data.contentVersion as number) ?? input.version + 1;
+  }
+
+  async function deleteParentLink(input: {
+    version: number;
+    linkId: string;
+  }) {
+    const res = await apiFetch(`/api/trees/${treeId}/parent-links`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        expectedVersion: input.version,
+        linkId: input.linkId,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Error");
+    return (data.contentVersion as number) ?? input.version + 1;
+  }
+
+  /** Reemplaza o crea un vínculo progenitor; no-op si no cambió. */
+  async function syncParentSlot(input: {
+    version: number;
+    childId: string;
+    role: "FATHER" | "MOTHER";
+    nextParentId: string;
+    initialParentId: string;
+    initialLinkId: string | null;
+  }) {
+    let version = input.version;
+    if (input.nextParentId === input.initialParentId) return version;
+
+    if (input.initialLinkId) {
+      version = await deleteParentLink({
+        version,
+        linkId: input.initialLinkId,
+      });
+    }
+    if (input.nextParentId) {
+      version = await postParentLink({
+        version,
+        parentId: input.nextParentId,
+        childId: input.childId,
+        role: input.role,
+      });
+    }
+    return version;
   }
 
   const linkExisting = useMutation({
     mutationFn: async () => {
-      if (!snapshot || !selectedPersonId || !relationDraft || !existingPersonId) {
+      if (!snapshot || !selectedPersonId || !relationDraft) {
         throw new Error("Faltan datos");
       }
+
       if (relationDraft.kind === "partner") {
+        if (!existingPersonId) throw new Error("Elegí una persona");
         const res = await apiFetch(`/api/trees/${treeId}/partnerships`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -186,60 +302,81 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Error");
-        return existingPersonId;
+        return { focusId: existingPersonId, changed: true };
       }
 
-      let version = snapshot.tree.contentVersion;
-      const parentId =
-        relationDraft.kind === "parent" ? existingPersonId : selectedPersonId;
-      const childId =
-        relationDraft.kind === "parent" ? selectedPersonId : existingPersonId;
+      if (relationDraft.kind === "parent") {
+        const primaryChanged = existingPersonId !== initialPrimaryParentId;
+        const otherChanged = otherParentId !== initialOtherParentId;
+        if (!primaryChanged && !otherChanged) {
+          return { focusId: selectedPersonId, changed: false };
+        }
+        if (
+          existingPersonId &&
+          otherParentId &&
+          existingPersonId === otherParentId
+        ) {
+          throw new Error("Padre y madre deben ser personas distintas.");
+        }
+
+        const otherRole =
+          relationDraft.role === "FATHER" ? "MOTHER" : "FATHER";
+        let version = snapshot.tree.contentVersion;
+        version = await syncParentSlot({
+          version,
+          childId: selectedPersonId,
+          role: relationDraft.role,
+          nextParentId: existingPersonId,
+          initialParentId: initialPrimaryParentId,
+          initialLinkId: initialPrimaryLinkId,
+        });
+        version = await syncParentSlot({
+          version,
+          childId: selectedPersonId,
+          role: otherRole,
+          nextParentId: otherParentId,
+          initialParentId: initialOtherParentId,
+          initialLinkId: initialOtherLinkId,
+        });
+        void version;
+        return {
+          focusId: existingPersonId || otherParentId || selectedPersonId,
+          changed: true,
+        };
+      }
+
+      // child
+      if (!existingPersonId) throw new Error("Elegí una persona");
       const res = await apiFetch(`/api/trees/${treeId}/parent-links`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          expectedVersion: version,
-          parentId,
-          childId,
+          expectedVersion: snapshot.tree.contentVersion,
+          parentId: selectedPersonId,
+          childId: existingPersonId,
           role: relationDraft.role,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Error");
-      version = data.contentVersion ?? version + 1;
-
-      if (
-        relationDraft.kind === "parent" &&
-        otherParentId &&
-        otherParentId !== existingPersonId
-      ) {
-        const otherRole =
-          relationDraft.role === "FATHER" ? "MOTHER" : "FATHER";
-        const res2 = await apiFetch(`/api/trees/${treeId}/parent-links`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            expectedVersion: version,
-            parentId: otherParentId,
-            childId: selectedPersonId,
-            role: otherRole,
-          }),
-        });
-        const data2 = await res2.json();
-        if (!res2.ok) throw new Error(data2.error || "Error");
-      }
-
-      return existingPersonId;
+      return { focusId: existingPersonId, changed: true };
     },
-    onSuccess: (id) => {
+    onSuccess: ({ focusId, changed }) => {
       setLinkOpen(false);
       setActionError(null);
-      invalidate();
-      setSelectedPersonId(id);
-      window.setTimeout(() => centerPerson(id), 400);
+      if (changed) {
+        invalidate();
+        setSelectedPersonId(focusId);
+        window.setTimeout(() => centerPerson(focusId), 400);
+      }
     },
     onError: (e: Error) => setActionError(e.message),
   });
+
+  const parentAssignmentsChanged =
+    relationDraft?.kind === "parent" &&
+    (existingPersonId !== initialPrimaryParentId ||
+      otherParentId !== initialOtherParentId);
 
   const deletePerson = useMutation({
     mutationFn: async (personId: string) => {
@@ -676,12 +813,13 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
                 : relationDraft?.kind === "child"
                   ? "Agregar hijo/a"
                   : relationDraft?.role === "FATHER"
-                    ? "Agregar padre"
-                    : "Agregar madre"}
+                    ? "Asignar padre"
+                    : "Asignar madre"}
             </DialogTitle>
             <DialogDescription>
-              Creá una persona nueva con el formulario completo o vinculá una
-              existente.
+              {relationDraft?.kind === "parent"
+                ? "Si ya hay padre o madre, aparecen preseleccionados. Solo se guarda si cambiás algo."
+                : "Creá una persona nueva con el formulario completo o vinculá una existente."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -691,6 +829,12 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
                 setLinkOpen(false);
                 const otherRole =
                   relationDraft.role === "FATHER" ? "MOTHER" : "FATHER";
+                // Solo vincular el otro al crear si aún no estaba (evitar duplicado).
+                const linkOtherOnCreate =
+                  relationDraft.kind === "parent" &&
+                  Boolean(otherParentId) &&
+                  otherParentId !== initialOtherParentId &&
+                  !initialOtherParentId;
                 const relation: PersonRelationInput =
                   relationDraft.kind === "partner"
                     ? {
@@ -703,7 +847,7 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
                           kind: "parent",
                           ofPersonId: selectedPersonId,
                           role: relationDraft.role,
-                          additionalParentIds: otherParentId
+                          additionalParentIds: linkOtherOnCreate
                             ? [{ id: otherParentId, role: otherRole }]
                             : undefined,
                         }
@@ -789,9 +933,8 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
                     ))}
                 </select>
                 <p className="text-xs text-neutral-500">
-                  Si ya está en el árbol, podés vincular{" "}
-                  {relationDraft.role === "FATHER" ? "la madre" : "el padre"}{" "}
-                  en el mismo paso (al crear o al vincular).
+                  Autocompletado si ya existe. Vaciar el selector quita ese
+                  vínculo.
                 </p>
               </div>
             ) : null}
@@ -828,12 +971,21 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
             ) : null}
             <Button
               variant="outline"
-              disabled={!existingPersonId || linkExisting.isPending}
+              disabled={
+                linkExisting.isPending ||
+                (relationDraft?.kind === "parent"
+                  ? !parentAssignmentsChanged
+                  : !existingPersonId)
+              }
               onClick={() => linkExisting.mutate()}
             >
               {linkExisting.isPending
-                ? "Vinculando…"
-                : "Vincular persona existente"}
+                ? "Guardando…"
+                : relationDraft?.kind === "parent"
+                  ? parentAssignmentsChanged
+                    ? "Guardar cambios"
+                    : "Sin cambios"
+                  : "Vincular persona existente"}
             </Button>
           </div>
         </DialogContent>
