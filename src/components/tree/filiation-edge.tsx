@@ -25,9 +25,14 @@ function FiliationEdgeComponent({
   let path: string;
 
   if (rail === "parent") {
-    // Progenitores → círculo de unión: vertical + barra horizontal.
+    // Progenitores → círculo de unión.
+    // Si el círculo está debajo, baja en vertical y entra en horizontal.
+    // Si quedó arriba de la persona, sale en horizontal y sube junto al círculo,
+    // para no atravesar la ficha.
     if (Math.abs(sourceX - targetX) < 0.5) {
       path = `M ${sourceX},${sourceY} L ${targetX},${targetY}`;
+    } else if (targetY < sourceY - 4) {
+      path = `M ${sourceX},${sourceY} L ${targetX},${sourceY} L ${targetX},${targetY}`;
     } else {
       path = `M ${sourceX},${sourceY} L ${sourceX},${targetY} L ${targetX},${targetY}`;
     }

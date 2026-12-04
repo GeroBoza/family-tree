@@ -29,6 +29,7 @@ type FamilyNodeData = {
   label?: string;
   parentIds?: string[];
   childIds?: string[];
+  movable?: boolean;
 };
 
 function toFlow(
@@ -47,9 +48,11 @@ function toFlow(
           label: n.label,
           parentIds: n.parentIds,
           childIds: n.childIds,
+          movable: canArrange,
         } satisfies FamilyNodeData,
-        draggable: false,
+        draggable: canArrange,
         selectable: false,
+        zIndex: 5,
       };
     }
     const person = peopleById.get(n.personId!);
@@ -223,22 +226,42 @@ function BoardInner({
   const onNodeDragStop = useCallback(
     async (_event: MouseEvent | TouchEvent, node: Node) => {
       dragging.current = false;
-      if (!canArrange || saving.current || node.type !== "person") return;
+      if (
+        !canArrange ||
+        saving.current ||
+        (node.type !== "person" && node.type !== "family")
+      ) {
+        return;
+      }
 
-      const moved = {
-        personId: (node.data as PersonFlowNode["data"]).personId,
-        x: node.position.x,
-        y: node.position.y,
-      };
+      const body =
+        node.type === "family"
+          ? {
+              expectedVersion: snapshot.tree.contentVersion,
+              hubs: [
+                {
+                  nodeId: node.id,
+                  x: node.position.x,
+                  y: node.position.y,
+                },
+              ],
+            }
+          : {
+              expectedVersion: snapshot.tree.contentVersion,
+              positions: [
+                {
+                  personId: (node.data as PersonFlowNode["data"]).personId,
+                  x: node.position.x,
+                  y: node.position.y,
+                },
+              ],
+            };
 
       saving.current = true;
       try {
         const res = await apiFetch(`/api/trees/${snapshot.tree.id}/layout`, {
           method: "PATCH",
-          body: JSON.stringify({
-            expectedVersion: snapshot.tree.contentVersion,
-            positions: [moved],
-          }),
+          body: JSON.stringify(body),
         });
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
