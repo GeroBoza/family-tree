@@ -150,7 +150,12 @@ function BoardInner({
   onSelectPerson: (id: string | null) => void;
   userId: string;
   boardTheme: "light" | "dark";
-  onLayoutSaved?: () => void;
+  onLayoutSaved?: (update: {
+    contentVersion: number;
+    nodeId: string;
+    x: number;
+    y: number;
+  }) => void;
 }) {
   const canArrange =
     snapshot.canArrangeLayout === true ||
@@ -269,7 +274,19 @@ function BoardInner({
           setNodes(flow.nodes);
           return;
         }
-        onLayoutSaved?.();
+        const saved = (await res.json()) as { contentVersion?: number };
+        const nodeId =
+          node.type === "family"
+            ? node.id
+            : `person:${(node.data as PersonFlowNode["data"]).personId}`;
+        if (typeof saved.contentVersion === "number") {
+          onLayoutSaved?.({
+            contentVersion: saved.contentVersion,
+            nodeId,
+            x: node.position.x,
+            y: node.position.y,
+          });
+        }
       } catch (err) {
         console.error("[layout]", err);
         setNodes(flow.nodes);
@@ -389,7 +406,12 @@ export function TreeBoard(props: {
   onSelectPerson: (id: string | null) => void;
   userId: string;
   boardTheme: "light" | "dark";
-  onLayoutSaved?: () => void;
+  onLayoutSaved?: (update: {
+    contentVersion: number;
+    nodeId: string;
+    x: number;
+    y: number;
+  }) => void;
 }) {
   return (
     <ReactFlowProvider>
