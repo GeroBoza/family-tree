@@ -51,6 +51,44 @@ async function fetchTree(treeId: string): Promise<TreeSnapshot> {
   return res.json();
 }
 
+const PHOTO_REFRESH_BEFORE_MS = 60_000;
+
+function photoPath(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return url;
+  }
+}
+
+/** Mantiene la URL firmada anterior si sigue vigente, para no redescargar S3. */
+function reuseFreshPhotoUrls(
+  prev: TreeSnapshot | undefined,
+  next: TreeSnapshot,
+): TreeSnapshot {
+  if (!prev) return next;
+  const previousById = new Map(prev.people.map((person) => [person.id, person]));
+  let kept = false;
+  const people = next.people.map((person) => {
+    const old = previousById.get(person.id);
+    if (!old?.photoUrl || !person.photoUrl || !old.photoExpiresAt) return person;
+    if (photoPath(old.photoUrl) !== photoPath(person.photoUrl)) return person;
+    const expiresAt = Date.parse(old.photoExpiresAt);
+    if (!Number.isFinite(expiresAt) || expiresAt - Date.now() < PHOTO_REFRESH_BEFORE_MS) {
+      return person;
+    }
+    kept = true;
+    return {
+      ...person,
+      photoUrl: old.photoUrl,
+      photoExpiresAt: old.photoExpiresAt,
+    };
+  });
+  return kept ? { ...next, people } : next;
+}
+
 type RelationDraft = {
   kind: "parent" | "child" | "partner";
   role: "FATHER" | "MOTHER";
@@ -111,7 +149,12 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
 
   const query = useQuery({
     queryKey: ["tree", treeId],
-    queryFn: () => fetchTree(treeId),
+    queryFn: async () => {
+      const next = await fetchTree(treeId);
+      const prev = qc.getQueryData<TreeSnapshot>(["tree", treeId]);
+      return reuseFreshPhotoUrls(prev, next);
+    },
+    staleTime: 60_000,
     refetchInterval: () => {
       if (
         typeof document !== "undefined" &&
@@ -119,7 +162,7 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
       ) {
         return false;
       }
-      return personOpen ? 60_000 : 30_000;
+      return 120_000;
     },
   });
 
@@ -775,7 +818,26 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
               `/arboles/${link.treeId}?person=${encodeURIComponent(link.personId)}`,
             );
           }}
-          onLayoutSaved={invalidate}
+          onLayoutSaved={(update) => {
+            qc.setQueryData<TreeSnapshot>(["tree", treeId], (current) => {
+              if (!current) return current;
+              return {
+                ...current,
+                tree: {
+                  ...current.tree,
+                  contentVersion: update.contentVersion,
+                },
+                layout: {
+                  ...current.layout,
+                  nodes: current.layout.nodes.map((node) =>
+                    node.id === update.nodeId
+                      ? { ...node, x: update.x, y: update.y }
+                      : node,
+                  ),
+                },
+              };
+            });
+          }}
         />
       </div>
 
