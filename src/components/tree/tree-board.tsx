@@ -341,7 +341,7 @@ function BoardInner({
           (n.data as PersonFlowNode["data"]).personId === personId,
       );
       if (node) {
-        void setCenter(node.position.x + 100, node.position.y + 116, {
+        void setCenter(node.position.x + 100, node.position.y + 110, {
           zoom: 1.1,
           duration: 500,
         });
