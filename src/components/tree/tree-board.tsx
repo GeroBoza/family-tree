@@ -36,6 +36,11 @@ function toFlow(
   snapshot: TreeSnapshot,
   selectedId: string | null,
   canArrange: boolean,
+  onOpenLinkedTree?: (link: {
+    treeId: string;
+    name: string;
+    personId: string;
+  }) => void,
 ) {
   const peopleById = new Map(snapshot.people.map((p) => [p.id, p]));
   const nodes: Node[] = snapshot.layout.nodes.map((n) => {
@@ -68,6 +73,8 @@ function toFlow(
         photoUrl: person?.photoUrl ?? null,
         vitalStatus: person?.vitalStatus ?? "UNKNOWN",
         selected: selectedId === n.personId,
+        linkedTrees: person?.linkedTrees ?? [],
+        onOpenLinkedTree,
       },
       draggable: canArrange,
     } satisfies PersonFlowNode;
@@ -141,6 +148,7 @@ function BoardInner({
   snapshot,
   selectedPersonId,
   onSelectPerson,
+  onOpenLinkedTree,
   userId,
   boardTheme,
   onLayoutSaved,
@@ -148,6 +156,11 @@ function BoardInner({
   snapshot: TreeSnapshot;
   selectedPersonId: string | null;
   onSelectPerson: (id: string | null) => void;
+  onOpenLinkedTree?: (link: {
+    treeId: string;
+    name: string;
+    personId: string;
+  }) => void;
   userId: string;
   boardTheme: "light" | "dark";
   onLayoutSaved?: (update: {
@@ -160,7 +173,8 @@ function BoardInner({
   const canArrange =
     snapshot.canArrangeLayout === true ||
     snapshot.role === "OWNER" ||
-    snapshot.role === "ORGANIZER";
+    snapshot.role === "ORGANIZER" ||
+    snapshot.role === "EDITOR";
 
   const { fitView, setCenter, getViewport, setViewport, getNodes } =
     useReactFlow();
@@ -174,8 +188,14 @@ function BoardInner({
     [snapshot.people, snapshot.parentLinks, snapshot.partnerships],
   );
 
+  const openLinkedTreeRef = useRef(onOpenLinkedTree);
+  openLinkedTreeRef.current = onOpenLinkedTree;
+
   const flow = useMemo(
-    () => toFlow(snapshot, selectedPersonId, canArrange),
+    () =>
+      toFlow(snapshot, selectedPersonId, canArrange, (link) => {
+        openLinkedTreeRef.current?.(link);
+      }),
     [snapshot, selectedPersonId, canArrange],
   );
   const [nodes, setNodes, onNodesChange] = useNodesState(flow.nodes);
@@ -321,7 +341,7 @@ function BoardInner({
           (n.data as PersonFlowNode["data"]).personId === personId,
       );
       if (node) {
-        void setCenter(node.position.x + 100, node.position.y + 116, {
+        void setCenter(node.position.x + 100, node.position.y + 110, {
           zoom: 1.1,
           duration: 500,
         });
@@ -404,6 +424,11 @@ export function TreeBoard(props: {
   snapshot: TreeSnapshot;
   selectedPersonId: string | null;
   onSelectPerson: (id: string | null) => void;
+  onOpenLinkedTree?: (link: {
+    treeId: string;
+    name: string;
+    personId: string;
+  }) => void;
   userId: string;
   boardTheme: "light" | "dark";
   onLayoutSaved?: (update: {

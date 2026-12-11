@@ -10,8 +10,8 @@ import type {
 
 const elk = new ELK();
 
-const PERSON_W = 250;
-const PERSON_H = 280;
+const PERSON_W = 200;
+const PERSON_H = 340;
 const FAMILY_W = 16;
 const FAMILY_H = 16;
 /** Separación horizontal entre miembros de una pareja (borde izquierdo a borde izquierdo). */

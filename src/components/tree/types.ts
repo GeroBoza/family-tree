@@ -21,6 +21,11 @@ export type TreePerson = {
   dateSummary: string | null;
   photoUrl: string | null;
   photoExpiresAt: string | null;
+  linkedTrees?: Array<{
+    treeId: string;
+    name: string;
+    personId: string;
+  }>;
 };
 
 export type TreeSnapshot = {

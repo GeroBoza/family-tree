@@ -3,6 +3,7 @@
 import { apiFetch } from "@/lib/api-client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Dialog,
   DialogContent,
@@ -155,6 +156,7 @@ export function PersonDialog({
   onDelete?: (personId: string) => void;
 }) {
   const { toast } = useToast();
+  const router = useRouter();
   const person = useMemo(
     () =>
       mode === "edit"
@@ -172,6 +174,7 @@ export function PersonDialog({
   const [pendingPhoto, setPendingPhoto] = useState<PreparedPhoto | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [linkingTree, setLinkingTree] = useState(false);
 
   const sessionKey =
     mode === "edit" ? `edit:${personId ?? ""}` : `create:${relation?.kind ?? "none"}:${open}`;
@@ -478,6 +481,95 @@ export function PersonDialog({
                   </li>
                 ) : null}
               </ul>
+            </section>
+          ) : null}
+
+          {mode === "edit" && person ? (
+            <section className="space-y-2 rounded-2xl border border-[var(--color-border)] p-3 text-sm">
+              <h3 className="font-medium">Árboles vinculados</h3>
+              <p className="text-xs text-neutral-500">
+                Nombre, fechas y foto se sincronizan entre árboles. La biografía
+                es propia de cada uno.
+              </p>
+              {(person.linkedTrees?.length ?? 0) > 0 ? (
+                <ul className="space-y-1">
+                  {person.linkedTrees!.map((link) => (
+                    <li key={`${link.treeId}:${link.personId}`}>
+                      <button
+                        type="button"
+                        className="text-left text-[var(--color-sage-dark)] underline-offset-2 hover:underline"
+                        onClick={() => {
+                          onOpenChange(false);
+                          router.push(
+                            `/arboles/${link.treeId}?person=${encodeURIComponent(link.personId)}`,
+                          );
+                        }}
+                      >
+                        Ir a {link.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-neutral-500">
+                  Esta persona aún no tiene otro árbol.
+                </p>
+              )}
+              {canEdit ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={linkingTree}
+                  onClick={() => {
+                    void (async () => {
+                      setLinkingTree(true);
+                      setError(null);
+                      try {
+                        const res = await apiFetch(
+                          `/api/trees/${snapshot.tree.id}/people/${person.id}/linked-trees`,
+                          {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({}),
+                          },
+                        );
+                        const body = await res.json();
+                        if (!res.ok) {
+                          throw new Error(
+                            body.error || "No se pudo crear el árbol",
+                          );
+                        }
+                        onOpenChange(false);
+                        toast({
+                          tone: "success",
+                          title: "Árbol creado",
+                          description: `Se creó “${body.tree.name}”.`,
+                        });
+                        router.push(
+                          `/arboles/${body.tree.id}?person=${encodeURIComponent(body.person.id)}`,
+                        );
+                      } catch (e) {
+                        const message =
+                          e instanceof Error
+                            ? e.message
+                            : "No se pudo crear el árbol";
+                        setError(message);
+                        toast({
+                          tone: "error",
+                          title: "Error al crear el árbol",
+                          description: message,
+                        });
+                      } finally {
+                        setLinkingTree(false);
+                      }
+                    })();
+                  }}
+                >
+                  {linkingTree
+                    ? "Creando árbol…"
+                    : "Crear árbol para esta persona"}
+                </Button>
+              ) : null}
             </section>
           ) : null}
 
