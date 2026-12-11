@@ -174,7 +174,8 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
   const canArrange =
     snapshot?.canArrangeLayout === true ||
     snapshot?.role === "OWNER" ||
-    snapshot?.role === "ORGANIZER";
+    snapshot?.role === "ORGANIZER" ||
+    snapshot?.role === "EDITOR";
   const isOwner = snapshot?.role === "OWNER";
   const selectedPerson = snapshot?.people.find((p) => p.id === selectedPersonId);
 
@@ -1110,8 +1111,8 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
                 )
               }
             >
-              <option value="ORGANIZER">Organizador (edita + mueve)</option>
-              <option value="EDITOR">Editor</option>
+              <option value="ORGANIZER">Organizador</option>
+              <option value="EDITOR">Editor (edita y mueve)</option>
               <option value="VIEWER">Lector</option>
             </select>
             <Button onClick={() => void createInvite()}>Crear enlace</Button>

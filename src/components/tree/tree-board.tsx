@@ -173,7 +173,8 @@ function BoardInner({
   const canArrange =
     snapshot.canArrangeLayout === true ||
     snapshot.role === "OWNER" ||
-    snapshot.role === "ORGANIZER";
+    snapshot.role === "ORGANIZER" ||
+    snapshot.role === "EDITOR";
 
   const { fitView, setCenter, getViewport, setViewport, getNodes } =
     useReactFlow();
