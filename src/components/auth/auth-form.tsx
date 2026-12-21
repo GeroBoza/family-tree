@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { authClient } from "@/lib/auth/auth-client";
+import { authClient, refreshSession, useFreshSession } from "@/lib/auth/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,9 +39,24 @@ function nextPath(search: ReturnType<typeof useSearchParams>) {
   return search.get("next") || "/dashboard";
 }
 
+function useRedirectIfAuthenticated(next: string) {
+  const router = useRouter();
+  const { data, isPending } = useFreshSession();
+
+  useEffect(() => {
+    if (!isPending && data?.user) {
+      router.replace(next);
+    }
+  }, [data?.user, isPending, next, router]);
+
+  return isPending || Boolean(data?.user);
+}
+
 export function LoginForm() {
   const router = useRouter();
   const search = useSearchParams();
+  const next = nextPath(search);
+  const checkingSession = useRedirectIfAuthenticated(next);
   const [error, setError] = useState<string | null>(null);
   const form = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
@@ -58,8 +73,12 @@ export function LoginForm() {
       setError(err.message || "No se pudo iniciar sesión.");
       return;
     }
-    router.push(nextPath(search));
-    router.refresh();
+    await refreshSession();
+    router.replace(next);
+  }
+
+  if (checkingSession) {
+    return <p className="text-center text-sm text-neutral-600">Cargando sesión…</p>;
   }
 
   return (
@@ -108,6 +127,8 @@ export function LoginForm() {
 export function RegisterForm() {
   const router = useRouter();
   const search = useSearchParams();
+  const next = nextPath(search);
+  const checkingSession = useRedirectIfAuthenticated(next);
   const [error, setError] = useState<string | null>(null);
   const form = useForm<z.infer<typeof registerSchema>>({
     resolver: zodResolver(registerSchema),
@@ -125,8 +146,12 @@ export function RegisterForm() {
       setError(err.message || "No se pudo crear la cuenta.");
       return;
     }
-    router.push(nextPath(search));
-    router.refresh();
+    await refreshSession();
+    router.replace(next);
+  }
+
+  if (checkingSession) {
+    return <p className="text-center text-sm text-neutral-600">Cargando sesión…</p>;
   }
 
   return (

@@ -6,13 +6,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { APP_NAME } from "@/lib/brand";
-import { useSession } from "@/lib/auth/auth-client";
+import { useFreshSession } from "@/lib/auth/auth-client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function InviteClient({ token }: { token: string }) {
   const router = useRouter();
-  const { data: session, isPending: sessionLoading } = useSession();
+  const { data: session, isPending: sessionLoading } = useFreshSession();
 
   const preview = useQuery({
     queryKey: ["invite", token],
