@@ -1,3 +1,5 @@
+import { getSessionToken } from "@/lib/auth/token";
+
 const DEFAULT_API_URL = "http://localhost:4000";
 
 export function apiBaseUrl(): string {
@@ -14,9 +16,13 @@ export function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   if (init?.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
+  const token = getSessionToken();
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
   return fetch(apiUrl(path), {
     ...init,
-    credentials: "include",
+    credentials: "omit",
     headers,
   });
 }
