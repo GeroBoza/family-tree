@@ -6,13 +6,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { APP_NAME } from "@/lib/brand";
-import { useFreshSession } from "@/lib/auth/auth-client";
+import { useSession } from "@/lib/auth/auth-client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function InviteClient({ token }: { token: string }) {
   const router = useRouter();
-  const { data: session, isPending: sessionLoading } = useFreshSession();
+  const { data: session, isPending: sessionLoading } = useSession();
 
   const preview = useQuery({
     queryKey: ["invite", token],
@@ -60,7 +60,7 @@ export function InviteClient({ token }: { token: string }) {
           {preview.data?.status === "revoked" ? (
             <p className="text-red-700">Esta invitación fue revocada.</p>
           ) : null}
-          {preview.data?.status === "ok" ? (
+          {preview.data?.status === "ok" && !sessionLoading ? (
             <>
               <p>
                 Te invitaron a <strong>{preview.data.treeName}</strong> como{" "}
