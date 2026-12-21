@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { APP_NAME } from "@/lib/brand";
-import { authClient } from "@/lib/auth/auth-client";
+import { signOut } from "@/lib/auth/auth-client";
 import { Button } from "@/components/ui/button";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   async function logout() {
-    await authClient.signOut();
+    await signOut();
     window.location.replace("/login");
   }
 

@@ -55,13 +55,13 @@ function useRedirectIfAuthenticated(next: string) {
 }
 
 /**
- * Full page load so every session consumer starts from the cookie the API just set,
+ * Full page load so every session consumer starts from the token the API just returned,
  * instead of racing in-flight `get-session` requests from the previous page.
  */
 async function enterApp(next: string): Promise<string | null> {
   const { data } = await authClient.getSession();
   if (!data?.user) {
-    return "Se inició sesión, pero el navegador no guardó la sesión. Revisá que no esté bloqueando cookies.";
+    return "No se pudo iniciar la sesión. Intentá de nuevo.";
   }
   window.location.replace(next);
   return null;
