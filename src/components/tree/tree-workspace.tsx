@@ -147,11 +147,13 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
     });
   }
 
+  const treeQueryKey = ["tree", treeId, session?.user?.id] as const;
   const query = useQuery({
-    queryKey: ["tree", treeId],
+    queryKey: treeQueryKey,
+    enabled: Boolean(session?.user?.id),
     queryFn: async () => {
       const next = await fetchTree(treeId);
-      const prev = qc.getQueryData<TreeSnapshot>(["tree", treeId]);
+      const prev = qc.getQueryData<TreeSnapshot>(treeQueryKey);
       return reuseFreshPhotoUrls(prev, next);
     },
     staleTime: 60_000,
@@ -193,8 +195,8 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
   const invalidate = useCallback(() => {
     setRefreshNote("Actualizado");
     window.setTimeout(() => setRefreshNote(null), 1500);
-    void qc.invalidateQueries({ queryKey: ["tree", treeId] });
-  }, [qc, treeId]);
+    void qc.invalidateQueries({ queryKey: ["tree", treeId, session?.user?.id] });
+  }, [qc, treeId, session?.user?.id]);
 
   useEffect(() => {
     setFocusedFromQuery(false);
@@ -745,7 +747,7 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
     </nav>
   ) : null;
 
-  if (query.isLoading) {
+  if (query.isLoading || !session?.user) {
     return <p className="p-8">Cargando árbol…</p>;
   }
   if (query.error || !snapshot || !session?.user) {
@@ -820,7 +822,7 @@ export function TreeWorkspace({ treeId }: { treeId: string }) {
             );
           }}
           onLayoutSaved={(update) => {
-            qc.setQueryData<TreeSnapshot>(["tree", treeId], (current) => {
+            qc.setQueryData<TreeSnapshot>(["tree", treeId, session?.user?.id], (current) => {
               if (!current) return current;
               return {
                 ...current,

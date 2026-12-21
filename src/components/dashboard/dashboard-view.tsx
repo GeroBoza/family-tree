@@ -1,6 +1,7 @@
 "use client";
 
 import { apiFetch } from "@/lib/api-client";
+import { useSession } from "@/lib/auth/auth-client";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -36,9 +37,11 @@ async function fetchTrees(): Promise<TreeRow[]> {
 export function DashboardView() {
   const router = useRouter();
   const qc = useQueryClient();
+  const { data: session } = useSession();
   const { data, isLoading, error } = useQuery({
-    queryKey: ["trees"],
+    queryKey: ["trees", session?.user?.id],
     queryFn: fetchTrees,
+    enabled: Boolean(session?.user?.id),
   });
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -57,7 +60,7 @@ export function DashboardView() {
       return body.tree as { id: string };
     },
     onSuccess: (tree) => {
-      qc.invalidateQueries({ queryKey: ["trees"] });
+      qc.invalidateQueries({ queryKey: ["trees", session?.user?.id] });
       setOpen(false);
       setName("");
       setDescription("");
@@ -84,7 +87,7 @@ export function DashboardView() {
         </div>
       </div>
 
-      {isLoading ? <p>Cargando…</p> : null}
+      {isLoading || !session?.user ? <p>Cargando…</p> : null}
       {error ? <p className="text-red-700">No se pudieron cargar los árboles.</p> : null}
 
       {!isLoading && data && data.length === 0 ? (

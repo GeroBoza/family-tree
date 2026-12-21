@@ -11,8 +11,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   async function logout() {
     await authClient.signOut();
-    router.push("/login");
-    router.refresh();
+    router.replace("/login");
   }
 
   return (
