@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { authClient, refreshSession, useFreshSession } from "@/lib/auth/auth-client";
+import { authClient, useSession } from "@/lib/auth/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,12 +36,14 @@ const resetSchema = z
   });
 
 function nextPath(search: ReturnType<typeof useSearchParams>) {
-  return search.get("next") || "/dashboard";
+  const next = search.get("next");
+  if (!next || !next.startsWith("/") || next.startsWith("//")) return "/dashboard";
+  return next;
 }
 
 function useRedirectIfAuthenticated(next: string) {
   const router = useRouter();
-  const { data, isPending } = useFreshSession();
+  const { data, isPending } = useSession();
 
   useEffect(() => {
     if (!isPending && data?.user) {
@@ -52,8 +54,20 @@ function useRedirectIfAuthenticated(next: string) {
   return isPending || Boolean(data?.user);
 }
 
+/**
+ * Full page load so every session consumer starts from the cookie the API just set,
+ * instead of racing in-flight `get-session` requests from the previous page.
+ */
+async function enterApp(next: string): Promise<string | null> {
+  const { data } = await authClient.getSession();
+  if (!data?.user) {
+    return "Se inició sesión, pero el navegador no guardó la sesión. Revisá que no esté bloqueando cookies.";
+  }
+  window.location.replace(next);
+  return null;
+}
+
 export function LoginForm() {
-  const router = useRouter();
   const search = useSearchParams();
   const next = nextPath(search);
   const checkingSession = useRedirectIfAuthenticated(next);
@@ -73,8 +87,8 @@ export function LoginForm() {
       setError(err.message || "No se pudo iniciar sesión.");
       return;
     }
-    await refreshSession();
-    router.replace(next);
+    const sessionError = await enterApp(next);
+    if (sessionError) setError(sessionError);
   }
 
   if (checkingSession) {
@@ -125,7 +139,6 @@ export function LoginForm() {
 }
 
 export function RegisterForm() {
-  const router = useRouter();
   const search = useSearchParams();
   const next = nextPath(search);
   const checkingSession = useRedirectIfAuthenticated(next);
@@ -146,8 +159,8 @@ export function RegisterForm() {
       setError(err.message || "No se pudo crear la cuenta.");
       return;
     }
-    await refreshSession();
-    router.replace(next);
+    const sessionError = await enterApp(next);
+    if (sessionError) setError(sessionError);
   }
 
   if (checkingSession) {

@@ -2,10 +2,10 @@
 
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useFreshSession } from "@/lib/auth/auth-client";
+import { useSession } from "@/lib/auth/auth-client";
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
-  const { data, isPending } = useFreshSession();
+  const { data, isPending } = useSession();
   const router = useRouter();
   const pathname = usePathname();
 

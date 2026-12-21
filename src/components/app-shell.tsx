@@ -1,17 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { APP_NAME } from "@/lib/brand";
 import { authClient } from "@/lib/auth/auth-client";
 import { Button } from "@/components/ui/button";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
-
   async function logout() {
     await authClient.signOut();
-    router.replace("/login");
+    window.location.replace("/login");
   }
 
   return (
